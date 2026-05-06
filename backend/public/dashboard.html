@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI Call Assistant - Admin Dashboard</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%);
+      min-height: 100vh;
+      color: #333;
+    }
+    .container {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 20px;
+    }
+    header {
+      background: white;
+      padding: 20px;
+      border-radius: 8px;
+      margin-bottom: 20px;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+    }
+    h1 {
+      color: #1e3c72;
+      margin-bottom: 10px;
+    }
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 15px;
+      margin: 20px 0;
+    }
+    .stat-card {
+      background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%);
+      color: white;
+      padding: 20px;
+      border-radius: 8px;
+      text-align: center;
+    }
+    .stat-value {
+      font-size: 32px;
+      font-weight: bold;
+      margin: 10px 0;
+    }
+    .stat-label {
+      opacity: 0.9;
+    }
+    .section {
+      background: white;
+      padding: 20px;
+      border-radius: 8px;
+      margin-bottom: 20px;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+    }
+    h2 {
+      color: #1e3c72;
+      margin-bottom: 15px;
+      border-bottom: 2px solid #2a5298;
+      padding-bottom: 10px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+    th {
+      background: #f0f0f0;
+      padding: 12px;
+      text-align: left;
+      font-weight: bold;
+      border-bottom: 2px solid #ddd;
+    }
+    td {
+      padding: 12px;
+      border-bottom: 1px solid #eee;
+    }
+    tr:hover {
+      background: #f9f9f9;
+    }
+    .status-badge {
+      display: inline-block;
+      padding: 4px 12px;
+      border-radius: 20px;
+      font-size: 12px;
+      font-weight: bold;
+    }
+    .status-active {
+      background: #d4edda;
+      color: #155724;
+    }
+    .status-expired {
+      background: #f8d7da;
+      color: #721c24;
+    }
+    .error {
+      color: #d32f2f;
+    }
+    .loading {
+      text-align: center;
+      padding: 20px;
+      color: #666;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>🤖 AI Call Assistant - Admin Dashboard</h1>
+      <p>Monitor active sessions and call history</p>
+    </header>
+
+    <div class="stats" id="stats-container">
+      <div class="stat-card">
+        <div class="stat-label">Active Sessions</div>
+        <div class="stat-value" id="active-sessions">0</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Linked Phone Numbers</div>
+        <div class="stat-value" id="linked-numbers">0</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Total Calls Handled</div>
+        <div class="stat-value" id="total-calls">0</div>
+      </div>
+    </div>
+
+    <div class="section">
+      <h2>📱 Active Sessions</h2>
+      <div id="sessions-container" class="loading">Loading...</div>
+    </div>
+
+    <div class="section">
+      <h2>📞 Recent Call History</h2>
+      <div id="calls-container" class="loading">Loading...</div>
+    </div>
+  </div>
+
+  <script>
+    function formatDate(timestamp) {
+      return new Date(timestamp).toLocaleString();
+    }
+
+    function formatDuration(seconds) {
+      const mins = Math.floor(seconds / 60);
+      const secs = seconds % 60;
+      return `${mins}m ${secs}s`;
+    }
+
+    async function loadDashboard() {
+      try {
+        const response = await fetch('/admin/stats');
+        if (!response.ok) throw new Error('Failed to load stats');
+        const data = await response.json();
+
+        document.getElementById('active-sessions').textContent = data.activeSessions;
+        document.getElementById('linked-numbers').textContent = data.linkedNumbers;
+        document.getElementById('total-calls').textContent = data.totalCalls;
+
+        renderSessions(data.sessions);
+        renderCalls(data.recentCalls);
+      } catch (error) {
+        console.error('Error loading dashboard:', error);
+        document.getElementById('sessions-container').innerHTML = `<p class="error">Error: ${error.message}</p>`;
+        document.getElementById('calls-container').innerHTML = `<p class="error">Error: ${error.message}</p>`;
+      }
+    }
+
+    function renderSessions(sessions) {
+      if (sessions.length === 0) {
+        document.getElementById('sessions-container').innerHTML = '<p>No active sessions</p>';
+        return;
+      }
+
+      let html = '<table><thead><tr><th>Phone</th><th>Twilio Number</th><th>Expires At</th><th>Status</th></tr></thead><tbody>';
+      sessions.forEach(session => {
+        const isExpired = new Date(session.expiresAt) < new Date();
+        html += `<tr>
+          <td>${session.phone}</td>
+          <td>${session.twilioNumber || 'Not linked'}</td>
+          <td>${formatDate(session.expiresAt)}</td>
+          <td><span class="status-badge ${isExpired ? 'status-expired' : 'status-active'}">${isExpired ? 'Expired' : 'Active'}</span></td>
+        </tr>`;
+      });
+      html += '</tbody></table>';
+      document.getElementById('sessions-container').innerHTML = html;
+    }
+
+    function renderCalls(calls) {
+      if (calls.length === 0) {
+        document.getElementById('calls-container').innerHTML = '<p>No call history</p>';
+        return;
+      }
+
+      let html = '<table><thead><tr><th>Caller</th><th>Duration</th><th>Time</th><th>Summary</th></tr></thead><tbody>';
+      calls.forEach(call => {
+        html += `<tr>
+          <td>${call.callerId}</td>
+          <td>${formatDuration(call.duration)}</td>
+          <td>${formatDate(call.timestamp)}</td>
+          <td style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 300px;">${call.summary}</td>
+        </tr>`;
+      });
+      html += '</tbody></table>';
+      document.getElementById('calls-container').innerHTML = html;
+    }
+
+    // Load dashboard on page load and refresh every 10 seconds
+    loadDashboard();
+    setInterval(loadDashboard, 10000);
+  </script>
+</body>
+</html>
